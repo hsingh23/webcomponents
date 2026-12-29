@@ -32,7 +32,7 @@ browser to see the component and copy its source.
 - **Pure HTML/CSS/JavaScript** — no bundler, no framework; components use the
   native Custom Elements and Shadow DOM APIs.
 - **Node.js >= 18** build script (`generate-index.js`) that scans `demos/` and
-  emits `public/data/demos.json` (sole dependency: `fs-extra`).
+  emits `public/data/demos.json` (no dependencies).
 - **Vanilla front-end** (`index.html` + `script.js` + `style.css`) with
   [Prism](https://prismjs.com/) from a CDN for syntax highlighting.
 - **Service worker + web manifest** for offline caching and installability.
@@ -42,7 +42,6 @@ browser to see the component and copy its source.
 ## Quickstart
 
 ```bash
-npm install        # installs fs-extra for the generator
 npm start          # runs: npm run generate, then tells you to open index.html
 ```
 
@@ -66,7 +65,7 @@ featured), rerun the generator (or let CI do it), and the card appears.
 ├── index.html              # hub page: grid, modal, SW registration
 ├── script.js               # card rendering, modal viewer, code/docs tabs
 ├── style.css               # grid, modal, and responsive styling
-├── service-worker.js       # cache-first core assets, SWR for demos.json
+├── service-worker.js       # offline copy of own files, SWR for demos.json
 ├── manifest.json           # PWA manifest
 └── .github/workflows/      # generate-index.yml: build JSON + deploy Pages
 ```

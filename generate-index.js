@@ -56,19 +56,10 @@ async function generateDemosJson() {
       continue;
     }
 
-    // Escape HTML characters in docsContent to prevent XSS if rendered as HTML directly
-    // For <pre><code>, escaping is generally a good practice
-    const escapedDocsContent = docsContent
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-
     demos.push({ // Add demo object to array
         file: demoRelativePath,
         title: name,
-        docs: escapedDocsContent,
+        docs: docsContent, // Shown with textContent, so no HTML escaping
         featured: isFeatured
     });
   }
