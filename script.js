@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const gridContainer = document.querySelector('.grid-container');
     const loadingMessage = document.getElementById('loading-message');
     const copyCodeButton = document.getElementById('copy-code-button');
+    let openFile = null;
 
     async function loadDemos() {
         try {
@@ -77,22 +78,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
+            openFile = file;
             modalTitle.textContent = title;
             modalIframe.src = file;
-            // modalIframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms'); // More permissive sandbox for modal
-
-            try {
-                const response = await fetch(file);
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
-                }
-                const code = await response.text();
-                modalCodeElement.textContent = code;
-                Prism.highlightElement(modalCodeElement); // Highlight after setting content
-            } catch (error) {
-                console.error('Error loading source code:', error);
-                modalCodeElement.textContent = `Error loading source code for ${file}.\n${error.message}`;
-            }
+            modalCodeElement.textContent = 'Loading source code...';
 
             if (docs && docs.trim() !== "") {
                 modalDocs.textContent = docs;
@@ -105,6 +94,21 @@ document.addEventListener('DOMContentLoaded', () => {
             openTab(null, 'demo-tab', true);
             modal.classList.add('show');
             document.body.style.overflow = 'hidden';
+
+            let code;
+            try {
+                const response = await fetch(file);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                code = await response.text();
+            } catch (error) {
+                console.error('Error loading source code:', error);
+                code = `Error loading source code for ${file}.\n${error.message}`;
+            }
+            if (openFile !== file) return; // Another demo was opened meanwhile
+            modalCodeElement.textContent = code;
+            Prism.highlightElement(modalCodeElement);
         });
     }
 

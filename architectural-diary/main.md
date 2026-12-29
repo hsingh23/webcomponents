@@ -62,12 +62,6 @@ Significant, still-load-bearing choices are recorded as ADRs in
 
 ## Open issues / known debt
 
-- `manifest.json` and the service worker reference an `icons/` directory that
-  is not tracked in the repository — PWA installability is degraded until real
-  icons are added.
-- Service worker paths are root-absolute; the hub cannot be hosted under a
-  subpath without rework.
-- No tests, linters, or formatters; verification is manual.
-- `fs-extra` is declared as a runtime dependency but the generator only uses
-  built-in `fs`/`path` — the dependency (and its lockfile weight) could be
-  dropped.
+- `manifest.json` references an `icons/` directory that is not tracked in the
+  repository — PWA installability is degraded until real icons are added.
+- No linters or formatters.

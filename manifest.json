@@ -2,7 +2,7 @@
   "name": "Webcomponent Hub",
   "short_name": "WebDemos",
   "description": "Explore various pure HTML CSS JS demos created as webcomponents.",
-  "start_url": "/index.html",
+  "start_url": "index.html",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#2c3e50",

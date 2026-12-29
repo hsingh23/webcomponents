@@ -10,14 +10,13 @@ deploys to GitHub Pages and auto-commits regenerated manifests.
 ## Commands
 
 ```bash
-npm install                # fs-extra is the only dependency
 npm run generate           # node generate-index.js -> public/data/demos.json
 npm start                  # generate + hint to open index.html (alias)
 npx serve .                # serve root over HTTP (required for fetch/SW; file:// breaks)
 ```
 
-There are no tests, linters, or formatters configured. Verification is manual:
-generate, serve, open, click each card.
+`npm test` (`node --test`, no packages needed) covers the generator, the service
+worker and the modal. For anything visual: generate, serve, open, click each card.
 
 ## Architecture map
 
@@ -33,7 +32,7 @@ index.html + script.js + style.css <──fetch──────────┘
         └── registers service-worker.js
 
 service-worker.js:
-  - core assets (index/style/script/manifest/CDN) -> cache-first
+  - own files -> network-first, cached copy when offline; CDN assets -> cache-first
   - /public/data/demos.json -> stale-while-revalidate + postMessage
     NEW_CONTENT_AVAILABLE -> page confirm()s a reload
 
@@ -67,16 +66,13 @@ Demo conventions:
 
 - **Serve over HTTP**, not `file://` — `script.js` fetches `demos.json` and
   `index.html` registers the service worker; both fail on `file://`.
-- **icons/ is referenced but absent**: `manifest.json` and the service worker's
-  `CORE_ASSETS` list `icons/icon-192x192.png` / `icon-512x512.png` (and more in
-  the manifest), but no icons directory is tracked. `cache.addAll` failures are
-  swallowed per-item risk aside, PWA install will lack icons. Add real icon
-  files before relying on installability.
-- **Service worker scope is absolute** (`/`, `/index.html`, ...): the hub only
-  works when served from a domain root (GitHub Pages user/site root). Hosting
-  under a subpath breaks caching paths.
-- **Cache versions**: any change to cached assets requires bumping
-  `CACHE_NAME` / `DATA_CACHE_NAME` in `service-worker.js` (currently `...-v2`).
+- **icons/ is referenced but absent**: `manifest.json` lists icons, but no icons
+  directory is tracked, so a PWA install will lack icons. Don't add a missing
+  file to the service worker's `CORE_ASSETS`: one 404 fails the whole install.
+- **Keep service worker paths relative**: the site is served under
+  `/webcomponents/`, so `/index.html` would point outside it.
+- **Cache versions**: bump `CACHE_NAME` in `service-worker.js` when a CDN URL
+  changes; own files need no bump.
 - **Preview iframes are unsandboxed on cards** (deliberate — complex demos
   break under sandbox) but the modal iframe uses
   `sandbox="allow-scripts allow-same-origin"`.
@@ -94,9 +90,8 @@ Demo conventions:
    preview works.
 3. Open the modal: Demo tab interactive, Source tab shows highlighted code,
    Docs tab appears iff a `<!--docs-->` comment exists.
-4. If you touched `service-worker.js` or `style.css`/`script.js`: bump cache
-   version if needed, hard-reload, and confirm offline mode still serves the
-   hub (DevTools > Network > Offline).
+4. If you touched `service-worker.js`: hard-reload, and confirm offline mode
+   still serves the hub (DevTools > Network > Offline).
 
 ## Pointers
 

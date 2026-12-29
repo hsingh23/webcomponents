@@ -1,15 +1,13 @@
 const CACHE_NAME = 'webcomponent-hub-cache-v2'; // Incremented cache version
 const DATA_CACHE_NAME = 'webcomponent-hub-data-cache-v2'; // Incremented data cache version
 
+// Own files are relative to this script, so the site also works under a path like /webcomponents/
 const CORE_ASSETS = [
-  '/',
-  '/index.html',
-  '/style.css',
-  '/script.js',
-  '/manifest.json',
-  // Add paths to your icons here, e.g., '/icons/icon-192x192.png'
-  '/icons/icon-192x192.png',
-  '/icons/icon-512x512.png',
+  './',
+  'index.html',
+  'style.css',
+  'script.js',
+  'manifest.json',
   'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
   'https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-okaidia.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js',
@@ -17,7 +15,7 @@ const CORE_ASSETS = [
   'https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/copy-to-clipboard/prism-copy-to-clipboard.min.js'
 ];
 
-const DEMOS_JSON_URL = '/public/data/demos.json';
+const DEMOS_JSON_URL = new URL('public/data/demos.json', self.location.href).href;
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -58,68 +56,51 @@ self.addEventListener('fetch', event => {
   const { request } = event;
   const requestUrl = new URL(request.url);
 
-  // Strategy: Stale-While-Revalidate for demos.json
-  if (requestUrl.pathname === DEMOS_JSON_URL) {
-    event.respondWith(
-      caches.open(DATA_CACHE_NAME).then(cache => {
-        return cache.match(request).then(cachedResponse => {
-          const fetchPromise = fetch(request).then(networkResponse => {
-            // Check if the fetched demos.json is different from the cached one
-            if (cachedResponse) {
-              cachedResponse.text().then(cachedText => {
-                networkResponse.clone().text().then(networkText => {
-                  if (cachedText !== networkText) {
-                    console.log('demos.json has changed. Caching new version and notifying clients.');
-                    cache.put(request, networkResponse.clone());
-                    notifyClientsOfUpdate();
-                  } else {
-                    console.log('demos.json is unchanged.');
-                  }
-                });
-              });
-            } else {
-              // If not cached, cache it directly
-              console.log('demos.json not in cache. Caching new version.');
-              cache.put(request, networkResponse.clone());
-            }
-            return networkResponse;
-          }).catch(error => {
-            console.error('Fetch failed for demos.json:', error);
-            // Optionally, return a fallback if network fails and nothing is cached
-            // return new Response(JSON.stringify({ error: "Failed to fetch demos" }), { headers: { 'Content-Type': 'application/json' } });
-          });
-
-          // Return cached response immediately if available, otherwise wait for network
-          return cachedResponse || fetchPromise;
-        });
-      })
-    );
-  } 
-  // Strategy: Cache First for core assets, then network fallback
-  else if (CORE_ASSETS.some(assetUrl => requestUrl.href === new URL(assetUrl, self.location.origin).href) || requestUrl.origin === self.location.origin) {
-    event.respondWith(
-      caches.match(request).then(cachedResponse => {
-        if (cachedResponse) {
-          return cachedResponse;
-        }
-        return fetch(request).then(networkResponse => {
-          // Optional: Cache other same-origin GET requests dynamically if needed
-          if (request.method === 'GET' && requestUrl.origin === self.location.origin) {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then(cache => {
-              cache.put(request, responseToCache);
-            });
-          }
-          return networkResponse;
-        });
-      })
-    );
-  } 
-  // For all other requests (e.g., cross-origin, non-GET), just fetch from network
-  else {
-    event.respondWith(fetch(request));
+  if (requestUrl.href === DEMOS_JSON_URL) {
+    event.respondWith(serveDemosJson(event));
+  } else if (requestUrl.origin === self.location.origin) {
+    event.respondWith(serveOwnFile(event));
+  } else if (CORE_ASSETS.includes(requestUrl.href)) {
+    event.respondWith(caches.match(request).then(cached => cached || fetch(request)));
   }
 });
+
+// Stale-while-revalidate: answer from the cache, then refresh it and tell the page if it changed
+async function serveDemosJson(event) {
+  const cache = await caches.open(DATA_CACHE_NAME);
+  const cached = await cache.match(event.request);
+  const refresh = refreshDemosJson(cache, event.request, cached && cached.clone());
+  if (!cached) return refresh;
+  event.waitUntil(refresh.catch(error => console.error('Fetch failed for demos.json:', error)));
+  return cached;
+}
+
+async function refreshDemosJson(cache, request, cached) {
+  const response = await fetch(request);
+  if (response.ok) {
+    const changed = cached && (await cached.text()) !== (await response.clone().text());
+    await cache.put(request, response.clone());
+    if (changed) notifyClientsOfUpdate();
+  }
+  return response;
+}
+
+// Network first, so a deploy shows up at once; the cache is only for being offline
+async function serveOwnFile(event) {
+  const { request } = event;
+  try {
+    const response = await fetch(request);
+    if (request.method === 'GET' && response.status === 200) {
+      const copy = response.clone();
+      event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(request, copy)));
+    }
+    return response;
+  } catch (error) {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    throw error;
+  }
+}
 
 function notifyClientsOfUpdate() {
   self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {

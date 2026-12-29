@@ -86,6 +86,7 @@
             attributeChangedCallback(name, oldValue, newValue) {
                 if (name === 'text' && oldValue !== newValue) {
                     this.text = newValue || 'Harsh is awesome!';
+                    if (!this.canvas) return; // Not connected yet: connectedCallback draws it
                     this.initialParticleCountCalculated = false;
                     this.adjustLayout();
                     this.initParticles(true, true);

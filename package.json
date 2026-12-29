@@ -5,10 +5,8 @@
   "main": "generate-index.js",
   "scripts": {
     "start": "npm run generate && echo 'demos.json generated. Open index.html in your browser.'",
-    "generate": "node generate-index.js"
-  },
-  "dependencies": {
-    "fs-extra": "^11.2.0"
+    "generate": "node generate-index.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=18"
